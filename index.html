@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>For Akosuahh</title>
+  <meta name="theme-color" content="#1b0b12" />
+  <style>
+    :root{
+      --bg1:#12060c;
+      --bg2:#2a0a17;
+      --bg3:#4a0f22;
+      --fg:#f6efe9;
+      --muted:rgba(246,239,233,.72);
+      --gold:#d6a46a;
+      --shadow: 0 20px 70px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+
+    *{ box-sizing: border-box; }
+    html,body{ height:100%; }
+
+    body{
+      margin:0;
+      background:
+        radial-gradient(1200px 900px at 50% 35%, rgba(214,164,106,.14), transparent 55%),
+        linear-gradient(160deg, var(--bg1), var(--bg2) 55%, var(--bg3));
+      color: var(--fg);
+      font-family: ui-serif, Georgia, "Times New Roman", Times, serif;
+      overflow:hidden;
+    }
+
+    body::before{
+      content:"";
+      position:fixed; inset:0;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
+      mix-blend-mode:overlay;
+      opacity:.18;
+      pointer-events:none;
+    }
+
+    /* Ambient particles canvas (optional visual) */
+    canvas#fx{
+      position:fixed; inset:0;
+      width:100%; height:100%;
+      pointer-events:none;
+      opacity:.85;
+    }
+
+    /* Confetti canvas */
+    canvas#confetti{
+      position:fixed; inset:0;
+      width:100%; height:100%;
+      pointer-events:none;
+      z-index: 10;
+    }
+
+    .wrap{
+      height:100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+      position:relative;
+      z-index: 2;
+    }
+
+    .card{
+      width:min(720px, 92vw);
+      background:rgba(10,4,8,.35);
+      border:1px solid rgba(214,164,106,.18);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      backdrop-filter:blur(10px);
+      padding:26px 22px;
+      transition:.6s ease;
+    }
+
+    .topline{
+      letter-spacing:.14em;
+      text-transform:uppercase;
+      font-family:system-ui, sans-serif;
+      font-size:12px;
+      color:rgba(214,164,106,.7);
+      margin-bottom:10px;
+      min-height: 16px;
+    }
+
+    .content{
+      min-height:220px;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      gap:14px;
+    }
+
+    .line{
+      font-size:clamp(20px, 3.8vw, 34px);
+      line-height:1.24;
+      opacity:0;
+      transform:translateY(8px);
+      transition:.9s ease;
+      text-wrap: balance;
+    }
+
+    .line.small{ font-size:clamp(18px, 3vw, 26px); color:var(--muted); }
+    .line.center{ text-align:center; }
+    .line.show{ opacity:1; transform:none; }
+
+    .btnrow{
+      display:flex;
+      justify-content:center;
+      margin-top:18px;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+
+    .stack{ flex-direction:column; gap:10px; }
+
+    button{
+      border-radius:999px;
+      padding:12px 20px;
+      border:1px solid rgba(214,164,106,.35);
+      background:rgba(18,6,12,.35);
+      color:var(--fg);
+      font-family:system-ui, sans-serif;
+      cursor:pointer;
+      transition:.25s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button.primary{
+      border-color:rgba(214,164,106,.65);
+      box-shadow:0 0 26px rgba(214,164,106,.22);
+      font-weight: 600;
+    }
+
+    button.ghost{
+      opacity:.85;
+    }
+
+    /* Heart bloom overlay */
+    .bloom{
+      position:fixed;
+      inset:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      opacity:0;
+      pointer-events:none;
+      z-index: 9;
+      font-size: min(18vw, 120px);
+      filter: drop-shadow(0 18px 60px rgba(214,164,106,.28));
+    }
+
+    .bloom.show{
+      animation:bloom 1.2s ease forwards;
+    }
+
+    @keyframes bloom{
+      0%{opacity:0; transform: scale(.75)}
+      20%{opacity:1; transform: scale(1.05)}
+      100%{opacity:0; transform: scale(1.2)}
+    }
+  </style>
+</head>
+
+<body>
+<canvas id="fx"></canvas>
+<canvas id="confetti"></canvas>
+
+<div class="wrap">
+  <div class="card" id="card">
+    <div class="topline" id="topline">A quiet moment</div>
+    <div class="content" id="content"></div>
+    <div class="btnrow" id="btnrow"></div>
+  </div>
+</div>
+
+<div class="bloom" id="bloom">🤍</div>
+
+<script>
+/* -----------------------
+   Helpers
+------------------------ */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const content = document.getElementById("content");
+const btnrow = document.getElementById("btnrow");
+const topline = document.getElementById("topline");
+const bloom = document.getElementById("bloom");
+
+function clearUI(){
+  content.innerHTML="";
+  btnrow.innerHTML="";
+  btnrow.className="btnrow";
+}
+
+function line(text, cls=""){
+  const d=document.createElement("div");
+  d.className="line "+cls;
+  d.textContent=text;
+  content.appendChild(d);
+  setTimeout(()=>d.classList.add("show"),50);
+}
+
+function button(text, cls="", fn){
+  const b=document.createElement("button");
+  b.textContent=text;
+  b.className=cls;
+  b.onclick=fn;
+  btnrow.appendChild(b);
+  return b;
+}
+
+async function screen(fn){
+  clearUI();
+  await fn();
+}
+
+/* -----------------------
+   Optional ambient particles (soft)
+------------------------ */
+const fx = document.getElementById("fx");
+const fctx = fx.getContext("2d");
+
+function sizeCanvas(c){
+  c.width = Math.floor(window.innerWidth * Math.min(2, window.devicePixelRatio || 1));
+  c.height = Math.floor(window.innerHeight * Math.min(2, window.devicePixelRatio || 1));
+  c.style.width = window.innerWidth + "px";
+  c.style.height = window.innerHeight + "px";
+}
+sizeCanvas(fx);
+
+window.addEventListener("resize", () => {
+  sizeCanvas(fx);
+  sizeCanvas(confettiCanvas);
+});
+
+const fxParticles = Array.from({length: 42}, () => ({
+  x: Math.random() * fx.width,
+  y: Math.random() * fx.height,
+  r: (0.7 + Math.random()*1.9) * (window.devicePixelRatio || 1),
+  vx: (-0.08 + Math.random()*0.16) * (window.devicePixelRatio || 1),
+  vy: (-0.22 + Math.random()*0.14) * (window.devicePixelRatio || 1),
+  a: 0.06 + Math.random()*0.16,
+  p: Math.random() * Math.PI * 2,
+}));
+
+function drawFx(){
+  fctx.clearRect(0,0,fx.width,fx.height);
+  for(const p of fxParticles){
+    p.x += p.vx + Math.sin(p.p += 0.01) * 0.08;
+    p.y += p.vy;
+
+    if(p.y < -30) { p.y = fx.height + 30; p.x = Math.random()*fx.width; }
+    if(p.x < -30) p.x = fx.width + 30;
+    if(p.x > fx.width + 30) p.x = -30;
+
+    fctx.beginPath();
+    fctx.fillStyle = `rgba(241,211,167,${p.a})`;
+    fctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    fctx.fill();
+  }
+  requestAnimationFrame(drawFx);
+}
+drawFx();
+
+/* -----------------------
+   Confetti (on YES)
+   - classy, short burst
+------------------------ */
+const confettiCanvas = document.getElementById("confetti");
+const cctx = confettiCanvas.getContext("2d");
+sizeCanvas(confettiCanvas);
+
+let confettiRunning = false;
+let confettiPieces = [];
+let confettiEndAt = 0;
+
+function startConfetti(durationMs = 1700){
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = confettiCanvas.width;
+  const H = confettiCanvas.height;
+
+  confettiPieces = [];
+  const count = 130; // restrained but visible
+  const emojis = ["❤️","💖","🤍","💕"]; // love emojis
+
+  for(let i=0;i<count;i++){
+    const useEmoji = Math.random() < 0.28; // mix emoji confetti + tiny shapes
+    confettiPieces.push({
+      x: W/2 + (Math.random()*120 - 60) * dpr,
+      y: H*0.35 + (Math.random()*60 - 30) * dpr,
+      vx: (Math.random()*5 - 2.5) * dpr,
+      vy: (-6 - Math.random()*5) * dpr,
+      g: (0.22 + Math.random()*0.22) * dpr,
+      r: (Math.random()*Math.PI*2),
+      vr: (Math.random()*0.18 - 0.09),
+      size: (7 + Math.random()*10) * dpr,
+      a: 1,
+      type: useEmoji ? "emoji" : "rect",
+      emoji: emojis[Math.floor(Math.random()*emojis.length)],
+      // Rose-gold-ish palette
+      col: ["rgba(214,164,106,.95)","rgba(241,211,167,.9)","rgba(246,239,233,.85)"][Math.floor(Math.random()*3)]
+    });
+  }
+
+  confettiEndAt = performance.now() + durationMs;
+  confettiRunning = true;
+  requestAnimationFrame(tickConfetti);
+}
+
+function tickConfetti(t){
+  if(!confettiRunning) return;
+
+  const W = confettiCanvas.width;
+  const H = confettiCanvas.height;
+
+  cctx.clearRect(0,0,W,H);
+
+  // fade out near the end
+  const timeLeft = confettiEndAt - t;
+  const fade = Math.max(0, Math.min(1, timeLeft / 700));
+
+  for(const p of confettiPieces){
+    p.vy += p.g;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.r += p.vr;
+    p.a = fade;
+
+    if(p.type === "rect"){
+      cctx.save();
+      cctx.globalAlpha = p.a;
+      cctx.translate(p.x, p.y);
+      cctx.rotate(p.r);
+      cctx.fillStyle = p.col;
+      cctx.fillRect(-p.size/2, -p.size/3, p.size, p.size/1.6);
+      cctx.restore();
+    } else {
+      cctx.save();
+      cctx.globalAlpha = p.a;
+      cctx.translate(p.x, p.y);
+      cctx.rotate(p.r);
+      cctx.font = `${p.size}px system-ui, Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji`;
+      cctx.textAlign = "center";
+      cctx.textBaseline = "middle";
+      cctx.fillText(p.emoji, 0, 0);
+      cctx.restore();
+    }
+  }
+
+  // stop if time passed or all off-screen
+  const off = confettiPieces.every(p => p.y > H + 80);
+  if(t >= confettiEndAt || off){
+    confettiRunning = false;
+    cctx.clearRect(0,0,W,H);
+    return;
+  }
+  requestAnimationFrame(tickConfetti);
+}
+
+/* -----------------------
+   Screens (private & intimate)
+   + tasteful love emojis
+------------------------ */
+async function start(){
+  await screen(async()=>{
+    topline.textContent="A quiet moment";
+    line("For Akosuahh 🤍","center small");
+    await sleep(900);
+    button("Begin","primary",next);
+  });
+}
+
+async function next(){
+  await screen(async()=>{
+    topline.textContent="Just for you";
+    line("Hey Akosuahh… 💗");
+    await sleep(1800);
+    line("I hope you opened this when things are quiet.","small");
+    await sleep(2000);
+    line("Because this…");
+    await sleep(800);
+    line("is just for you 🤍");
+    await sleep(1800);
+    button("Continue","primary",ground);
+  });
+}
+
+async function ground(){
+  await screen(async()=>{
+    topline.textContent="A small truth";
+    line("Some people pass through our lives.");
+    await sleep(1800);
+    line("And some people become our place.","small");
+    await sleep(2000);
+    line("You became mine 🤍");
+    await sleep(2000);
+    button("Stay with me","primary",always);
+  });
+}
+
+async function always(){
+  await screen(async()=>{
+    topline.textContent="My Always and All Ways";
+    line("You’re my Always ✨");
+    await sleep(1200);
+    line("and my All Ways. 🤍");
+    await sleep(2800);
+    line("In the little moments.","small");
+    await sleep(1200);
+    line("In the distance.","small");
+    await sleep(1200);
+    line("In the choosing. 💞","small");
+    await sleep(1600);
+    button("Go on","primary",questionPrep);
+  });
+}
+
+async function questionPrep(){
+  await screen(async()=>{
+    topline.textContent="Just one question";
+    line("So today…");
+    await sleep(2000);
+    line("I want to ask you something. 🤍","small");
+    await sleep(2000);
+    button("I’m ready","primary",question);
+  });
+}
+
+async function question(){
+  await screen(async()=>{
+    topline.textContent="";
+    btnrow.classList.add("stack");
+    line("Will you be my Valentine? ❤️","center");
+    await sleep(800);
+
+    let noScale=1, yesScale=1;
+    let taps=0;
+
+    const no = button("No","ghost",()=>{
+      taps++;
+      noScale=Math.max(.6,noScale-.07);
+      yesScale=Math.min(1.2,yesScale+.04);
+      no.style.transform=`scale(${noScale})`;
+      no.style.opacity = `${Math.max(0.35, 1 - taps*0.09)}`;
+      yes.style.transform=`scale(${yesScale})`;
+      yes.style.fontWeight = `${Math.min(800, 600 + taps*35)}`;
+      yes.style.boxShadow = `0 0 ${22 + taps*6}px rgba(214,164,106,${Math.min(.35,.18 + taps*0.05)})`;
+    });
+
+    const yes = button("Yes","primary",()=>{
+      // Heart bloom + classy confetti burst
+      bloom.textContent = "🤍";
+      bloom.classList.remove("show");
+      void bloom.offsetWidth;
+      bloom.classList.add("show");
+
+      startConfetti(1800);
+
+      setTimeout(finalMessage,650);
+    });
+  });
+}
+
+async function finalMessage(){
+  await screen(async()=>{
+    topline.textContent="";
+    line("Babe, being with you has shown me how calm and honest love can be. 🤍");
+    await sleep(2600);
+    line("You feel familiar and grounding to my heart in a quiet, reassuring way.","small");
+    await sleep(2600);
+    line("I don’t take loving you for granted. 💗","small");
+    await sleep(12000);
+
+    clearUI();
+    line("I love you Akosuahh ❤️","center");
+    await sleep(6000);
+
+    clearUI();
+    line("Yours, DanDeal 🤍","center small");
+  });
+}
+
+start();
+</script>
+</body>
+</html>
